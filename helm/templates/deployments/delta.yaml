@@ -29,6 +29,9 @@ spec:
       {{- toYaml . | nindent 6 }}
       {{- end }}
   replicas: {{ .Values.delta.replicas }}
+  # build state and the engine's storage live in the pod: never two pods at once
+  strategy:
+    type: Recreate
   template:
     metadata:
       labels:
@@ -52,51 +55,57 @@ spec:
         {{- end }}
         ports:
           - name: http
-            containerPort: 80
+            containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 10
+        # a hung pod must leave the ingress: devices do a regular pull on 404, but wait on no answer
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          initialDelaySeconds: 120
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
         securityContext:
           privileged: true
-          capabilities:
-            add: ["SYS_ADMIN", "SYS_RESOURCE"]
         env:
         - name: BALENA_TLD
           value: "{{ .Values.global.hostname }}"
         - name: REGISTRY_HOST
           value: "registry.{{ .Values.global.hostname }}"
-        - name: DOCKER_HOST
-          value: "unix:///var/run/docker.sock"
-        - name: DOCKER_BUILDKIT
-          value: "0"
         - name: TOKEN_AUTH_BUILDER_TOKEN
           valueFrom:
             secretKeyRef:
               name: openbalena-registry-api-keys
               key: builder
-        - name: JWT_ALGO
-          value: "ES256"
+        - name: TOKEN_AUTH_PUB_FILE
+          value: /certs/api/certificate
         volumeMounts:
         - name: balena-engine-storage
           mountPath: /var/lib/balena-engine
-        - name: delta-rsync-storage
-          mountPath: /delta-rsync
         - name: cert-api
           mountPath: /certs/api
-        lifecycle:
-          postStart:
-            exec:
-              command:
-                - "sh"
-                - "-c"
-                - >
-                  mkdir /certs/private;
-                  ln -s /certs/api/certificate /certs/private/api.{{ .Values.global.hostname }}.pem;
+          readOnly: true
       volumes:
       - name: balena-engine-storage
-        emptyDir: {}
-      - name: delta-rsync-storage
-        emptyDir: {}
+        {{- if .Values.delta.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "openbalena.fullname" . }}-delta
+        {{- else }}
+        emptyDir:
+          sizeLimit: {{ .Values.delta.storage }}
+        {{- end }}
       - name: cert-api
         secret:
           secretName: openbalena-pki-api
+          # only the certificate that checks device tokens, not the private key
+          items:
+          - key: certificate
+            path: certificate
       {{- with .Values.delta.nodeSelector  }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

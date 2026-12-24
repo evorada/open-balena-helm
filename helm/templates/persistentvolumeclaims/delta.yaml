@@ -1,0 +1,19 @@
+{{- if and .Values.delta.enabled .Values.delta.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "openbalena.fullname" . }}-delta
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openbalena.labels" . | nindent 4 }}
+    app.kubernetes.io/component: delta
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.delta.storage }}
+  {{- with .Values.delta.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- end }}

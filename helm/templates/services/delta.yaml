@@ -1,3 +1,4 @@
+{{- if .Values.delta.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -25,8 +26,9 @@ spec:
   ports:
   - port: 80
     protocol: TCP
-    targetPort: 80
+    targetPort: http
   {{- with .Values.delta.service.externalIPs }}
   externalIPs:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- end }}

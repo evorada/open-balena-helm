@@ -379,28 +379,43 @@ builder:
 
 delta:
   enabled: true
+  # one pod only: build state and the engine's storage live in the pod
   replicas: 1
   image:
-    repository: harmonidcaputo/open-balena-delta
-    tag: "latest"
-    pullPolicy: Always
+    # built from src/delta in evorada/open-balena; pin a sha tag, never a moving one
+    repository: ghcr.io/evorada/open-balena-delta
+    tag: "sha-f4e3fd8ca797"
+    pullPolicy: IfNotPresent
 
   labels: {}
   annotations: {}
   affinity: {}
-  resources: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
   nodeSelector:
   tolerations:
 
-  # Need extended timeout for build and delta operations
   service:
     labels: {}
     annotations:
-      haproxy-ingress.github.io/timeout-server: "6h"
+      # No ready delta pod: answer 404 (devices then do a regular pull) and not 503 (devices
+      # retry forever). balenaOS host updates stop on any answer but 200, so other clients
+      # get an empty delta name.
+      haproxy-ingress.github.io/config-backend: |
+        http-request return status 200 content-type application/json string "{\"name\":\"\"}" if { nbsrv lt 1 } { path_beg /api/ } !{ req.hdr(user-agent) -m beg Supervisor/ }
+        http-request return status 404 if { nbsrv lt 1 }
     externalIPs: []
-  
+
+  # Space for the images of one build. An emptyDir with this limit, or a volume claim of
+  # this size when persistence is enabled.
   storage: "10Gi"
   storageClass:
+  persistence:
+    enabled: false
 
 helper:
   enabled: true
