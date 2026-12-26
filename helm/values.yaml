@@ -63,6 +63,19 @@ global:
 secrets:
   create: true
 
+# PEM text of each certificate and key, by file name. scripts/gen-values.sh fills them in.
+# Empty: the file of that name in helm/certs/ is used (only in a clone of the repository).
+certs:
+  root-ca.crt: ""
+  root-cert.crt: ""
+  root-cert.key: ""
+  api-cert.crt: ""
+  api-cert.key: ""
+  vpn-ca.crt: ""
+  vpn-cert.crt: ""
+  vpn-cert.key: ""
+  vpn-dh.pem: ""
+
 issuers:
   acme:
     enabled: true
