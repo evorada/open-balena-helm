@@ -43,6 +43,7 @@ spec:
       {{- with (coalesce .Values.s3.priorityClassName .Values.global.priorityClassName) }}
       priorityClassName: {{ . | quote }}
       {{- end }}
+      {{- if .Values.global.promtail.server }}
       initContainers:
       - name: wait-for-promtail
         image: busybox:latest
@@ -54,10 +55,12 @@ spec:
             do echo "Waiting for {{ .Values.global.promtail.server }}:{{ .Values.global.promtail.port }}";
             sleep 1;
           done
+      {{- end }}
       containers:
       - name: {{ .Chart.Name }}-s3
         image: {{ .Values.s3.image.repository }}:{{ .Values.s3.image.tag }}
         imagePullPolicy: {{ .Values.s3.image.pullPolicy }}
+        command: ["sh", "-c", "mount -t cgroup2 cgroup2 /sys/fs/cgroup; exec /usr/bin/entry.sh"]
         {{- with (coalesce .Values.s3.resources .Values.global.resources) }}
         resources:
           {{- toYaml . | nindent 10 }}
@@ -87,8 +90,6 @@ spec:
           name: data
         - mountPath: /run
           name: run
-        - mountPath: /sys/fs/cgroup
-          name: cgroup
         - mountPath: /balena
           name: balena
         lifecycle:
@@ -114,9 +115,6 @@ spec:
         persistentVolumeClaim:
           claimName: data
       - name: run
-        emptyDir:
-          medium: Memory
-      - name: cgroup
         emptyDir:
           medium: Memory
       - name: balena

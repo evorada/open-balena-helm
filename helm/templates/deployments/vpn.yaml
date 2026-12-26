@@ -43,6 +43,7 @@ spec:
       {{- with (coalesce .Values.vpn.priorityClassName .Values.global.priorityClassName) }}
       priorityClassName: {{ . | quote }}
       {{- end }}
+      {{- if .Values.global.promtail.server }}
       initContainers:
       - name: wait-for-promtail
         image: busybox:latest
@@ -54,10 +55,12 @@ spec:
             do echo "Waiting for {{ .Values.global.promtail.server }}:{{ .Values.global.promtail.port }}";
             sleep 1;
           done
+      {{- end }}
       containers:
       - name: {{ .Chart.Name }}-vpn
         image: {{ .Values.vpn.image.repository }}:{{ .Values.vpn.image.tag }}
         imagePullPolicy: {{ .Values.vpn.image.pullPolicy }}
+        command: ["sh", "-c", "mount -t cgroup2 cgroup2 /sys/fs/cgroup; exec /usr/bin/entry.sh"]
         {{- with (coalesce .Values.vpn.resources .Values.global.resources) }}
         resources:
           {{- toYaml . | nindent 10 }}
@@ -105,8 +108,6 @@ spec:
         volumeMounts:
         - mountPath: /run
           name: run
-        - mountPath: /sys/fs/cgroup
-          name: cgroup
         - mountPath: /etc/podinfo
           name: podinfo
         - mountPath: /certs/root
@@ -137,9 +138,6 @@ spec:
                   if test "{{ .Values.global.promtail.server }}"; then echo 'module(load="imjournal")\nmodule(load="mmjsonparse")\n$imjournalRatelimitInterval 0\n$imjournalRatelimitBurst 0\n*.* action(type="omfwd" Target="{{ .Values.global.promtail.server }}" Port="{{ .Values.global.promtail.port }}" Protocol="tcp" Template="RSYSLOG_SyslogProtocol23Format" TCP_Framing="octet-counted")' > /etc/rsyslog.d/00-promtail-relay.conf; fi;
       volumes:
       - name: run
-        emptyDir:
-          medium: Memory
-      - name: cgroup
         emptyDir:
           medium: Memory
       - name: cert-root

@@ -41,6 +41,7 @@ spec:
       {{- with (coalesce .Values.registry.priorityClassName .Values.global.priorityClassName) }}
       priorityClassName: {{ . | quote }}
       {{- end }}
+      {{- if .Values.global.promtail.server }}
       initContainers:
       - name: wait-for-promtail
         image: busybox:latest
@@ -52,6 +53,7 @@ spec:
             do echo "Waiting for {{ .Values.global.promtail.server }}:{{ .Values.global.promtail.port }}";
             sleep 1;
           done
+      {{- end }}
       containers:
       - name: {{ .Chart.Name }}-registry
         image: {{ .Values.registry.image.repository }}:{{ .Values.registry.image.tag }}
@@ -136,8 +138,6 @@ spec:
         volumeMounts:
         - mountPath: /run
           name: run
-        - mountPath: /sys/fs/cgroup
-          name: cgroup
         - mountPath: /certs/root
           name: cert-root
         - mountPath: /certs/vpn
@@ -174,9 +174,6 @@ spec:
                   fi;
       volumes:
       - name: run
-        emptyDir:
-          medium: Memory
-      - name: cgroup
         emptyDir:
           medium: Memory
       - name: cert-root
