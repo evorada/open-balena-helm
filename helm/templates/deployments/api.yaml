@@ -112,6 +112,7 @@ spec:
       - name: {{ .Chart.Name }}-api
         image: {{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}
         imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+        command: ["sh", "-c", "mount -t cgroup2 cgroup2 /sys/fs/cgroup; exec /usr/bin/entry.sh"]
         {{- with (coalesce .Values.api.resources .Values.global.resources) }}
         resources:
           {{- toYaml . | nindent 10 }}
@@ -280,8 +281,6 @@ spec:
         volumeMounts:
         - mountPath: /run
           name: run
-        - mountPath: /sys/fs/cgroup
-          name: cgroup
         - mountPath: /usr/src/app/options
           name: options
         - mountPath: /certs/root
@@ -322,9 +321,6 @@ spec:
                   sed -i "/onInitHooks,/r /usr/src/app/options/database" /usr/src/app/init.ts
       volumes:
       - name: run
-        emptyDir:
-          medium: Memory
-      - name: cgroup
         emptyDir:
           medium: Memory
       - name: options
