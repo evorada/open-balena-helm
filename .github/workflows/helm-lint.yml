@@ -1,0 +1,27 @@
+name: Helm chart
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: helm dependency build helm
+      - run: helm lint helm --set global.hostname=example.test
+      - name: Render with delta on and off
+        run: |
+          helm template ob helm --set global.hostname=example.test > on.yaml
+          helm template ob helm --set global.hostname=example.test --set delta.enabled=false > off.yaml
+          grep -q 'component: delta' on.yaml
+          ! grep -q 'component: delta' off.yaml
+      - name: Delta image has a pinned tag
+        run: |
+          image=$(sed -n 's/^ *image: *\(.*open-balena-delta.*\)/\1/p' on.yaml)
+          echo "delta image: $image"
+          case "$image" in
+            "" | *:latest | *:) echo "::error::the delta Deployment must use a pinned image tag"; exit 1 ;;
+          esac
