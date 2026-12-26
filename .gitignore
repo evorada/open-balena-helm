@@ -2,3 +2,4 @@ config/values.yaml
 helm/charts
 helm/certs
 Chart.lock
+openbalena-values.yaml
